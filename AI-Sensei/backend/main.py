@@ -177,8 +177,10 @@ async def generate_story(request: StoryRequest):
             with open(filepath, "wb") as f:
                 for chunk in response:
                     f.write(chunk)
-            
-            audio_url = f"/audio/{filename}"
+
+            # Use your actual Render Backend URL here
+            BASE_URL = "https://ai-sensei-1x3o.onrender.com"
+            audio_url = f"{BASE_URL}/audio/{filename}"
         
         return StoryResponse(
             story=story_text,
@@ -275,8 +277,8 @@ async def speak(request: SpeakRequest):
         with open(filepath, "wb") as f:
             for chunk in response:
                 f.write(chunk)
-                
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
+
+        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"https://ai-sensei-1x3o.onrender.com/audio/{filename}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
 
@@ -299,7 +301,7 @@ async def speak_free(request: SpeakRequest):
         communicate = edge_tts.Communicate(request.text, voice)
         await communicate.save(filepath)
         
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
+        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"https://ai-sensei-1x3o.onrender.com/audio/{filename}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EdgeTTS failed: {str(e)}")
 
