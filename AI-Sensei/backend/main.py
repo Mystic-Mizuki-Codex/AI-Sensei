@@ -10,7 +10,6 @@ from typing import List, Optional, Dict
 import json
 import uuid
 from cerebras.cloud.sdk import Cerebras
-from deepgram import DeepgramClient
 import edge_tts
 
 load_dotenv()
@@ -46,19 +45,17 @@ else:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")
 cerebras_client = Cerebras(api_key=CEREBRAS_API_KEY) if CEREBRAS_API_KEY else None
 
-# --- 4. THE VOICE (Deepgram) ---
-DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
-deepgram_client = DeepgramClient(api_key=DEEPGRAM_API_KEY) if DEEPGRAM_API_KEY else None
-
 # Ensure audio directory exists
 AUDIO_DIR = "audio_cache"
 os.makedirs(AUDIO_DIR, exist_ok=True)
+
 
 # --- Models ---
 class StoryRequest(BaseModel):
     topic: str
     mentor_style: str = "Energetic"
     mentor_name: str = "Sensei Aiko"
+
 
 class StoryResponse(BaseModel):
     story: str
@@ -71,8 +68,10 @@ class StoryResponse(BaseModel):
     boss_image_prompt: str = ""
     boss_background_prompt: str = ""
 
+
 class QuizRequest(BaseModel):
     topic: str
+
 
 class Question(BaseModel):
     id: int
@@ -80,68 +79,67 @@ class Question(BaseModel):
     options: List[str]
     correct_answer: int
 
+
 class QuizResponse(BaseModel):
     boss_name: str
     boss_image_url: str = ""
     boss_image_prompt: str = ""
     questions: List[Question]
 
+
 class ChatRequest(BaseModel):
     message: str
-    history: List[Dict[str, str]] # [{"role": "user", "content": "..."}]
+    history: List[Dict[str, str]]  # [{"role": "user", "content": "..."}]
     character_style: str
+
 
 class ChatResponse(BaseModel):
     reply: str
+
 
 class SpeakRequest(BaseModel):
     text: str
     voice: str
 
-# Voice Mapping (Deepgram Aura)
-VOICE_MAP = {
-    "Sensei Aiko": "aura-asteria-en",
-    "Blaze": "aura-orion-en",
-    "Mizu": "aura-luna-en", # Soft/Shy
-    "Shiro": "aura-luna-en"  # Mascot (Frontend should speed up)
-}
+
+# --- Endpoints ---
 
 @app.get("/")
 def read_root():
     return {"message": "Anime AI Tutor API (God Tier) is running!"}
 
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
 
-# --- Endpoints ---
 
 @app.post("/generate_story", response_model=StoryResponse)
 async def generate_story(request: StoryRequest):
     if not model:
         raise HTTPException(status_code=500, detail="Gemini API not configured")
-    
+
     # 1. Logic (Gemini 2.0)
     prompt = f"""
     You are {request.mentor_name}, an anime character acting as a tutor.
     Topic: {request.topic}
     Mentor Style: {request.mentor_style}
-    
+
     Create a short, engaging anime story arc to explain this topic.
     Also provide a specific dialogue line where you explain the core concept.
-    
+
     Additionally, design a "Boss Battle" concept for this topic.
-    
+
     Return the response in JSON format with the following keys:
     - character_name: Must be "{request.mentor_name}"
     - story: The narrative description (max 150 words). Describe magical explosions and energy beams if relevant.
     - dialogue: The direct speech explanation (max 50 words)
-    - image_prompt: A concise, technical prompt for Flux AI. Focus on key visual elements: Subject, Action, Environment, Lighting. Use comma-separated tags. Example: "Anime style, Sensei Aiko teaching, glowing holograms, futuristic classroom, cinematic lighting".
+    - image_prompt: A concise, technical prompt for Flux AI. Focus on key visual elements: Subject, Action, Environment, Lighting. Use comma-separated tags. Example: "Anime style, Sensei Aiko teaching, glowing holographic equations, sci-fi classroom, cinematic lighting, masterpiece"
     - boss_name: Name of the boss related to the topic.
     - boss_image_prompt: A concise, technical prompt for Flux AI for the boss. Example: "Anime boss, Quantum Dragon, mathematical symbols, dark void background, glowing blue eyes, masterpiece".
     - boss_background_prompt: A concise prompt for the battle arena background. Example: "Anime battle arena, digital void, floating platforms, neon grid, dark atmosphere".
     """
-    
+
     try:
         # Force JSON mode
         response = model.generate_content(
@@ -149,7 +147,7 @@ async def generate_story(request: StoryRequest):
             generation_config={"response_mime_type": "application/json"}
         )
         data = json.loads(response.text)
-        
+
         # Handle potential list response from Gemini
         if isinstance(data, list):
             data = data[0] if data else {}
@@ -167,27 +165,34 @@ async def generate_story(request: StoryRequest):
         safe_prompt = image_prompt_text.replace("kill", "defeat").replace("blood", "energy").replace("death", "loss")
         # Construct URL directly (No JSON parsing!)
         image_url = f"https://image.pollinations.ai/prompt/{safe_prompt}?model=flux"
-        
-        # 3. Voice (Deepgram)
+
+        # 3. Voice (EdgeTTS - More Reliable)
         audio_url = ""
-        if deepgram_client:
-            voice = VOICE_MAP.get(character_name, "aura-asteria-en")
-            filename = f"{uuid.uuid4()}.wav" # Deepgram outputs wav/mp3
+        try:
+            # Map Anime Characters to EdgeTTS Voices
+            EDGE_VOICE_MAP = {
+                "Sensei Aiko": "en-US-AriaNeural",
+                "Blaze": "en-US-GuyNeural",
+                "Mizu": "en-US-JennyNeural",
+                "Shiro": "en-US-RogerNeural"
+            }
+            voice = EDGE_VOICE_MAP.get(character_name, "en-US-AriaNeural")
+
+            filename = f"{uuid.uuid4()}.mp3"
             filepath = os.path.join(AUDIO_DIR, filename)
-            
-            # Deepgram sync call (fast enough usually)
-            # Using the Fern-generated SDK structure: client.speak.v1.audio.generate
-            response = deepgram_client.speak.v1.audio.generate(
-                text=dialogue,
-                model=voice
-            )
-            
-            with open(filepath, "wb") as f:
-                for chunk in response:
-                    f.write(chunk)
-            
-            audio_url = f"/audio/{filename}"
-        
+
+            # Generate Audio
+            communicate = edge_tts.Communicate(dialogue, voice)
+            await communicate.save(filepath)
+
+            # Construct Full URL
+            BASE_URL = "https://ai-sensei-1x3o.onrender.com"
+            audio_url = f"{BASE_URL}/audio/{filename}"
+
+        except Exception as e:
+            print(f"Voice Generation Error: {e}")
+            audio_url = ""
+
         return StoryResponse(
             story=story_text,
             character_name=character_name,
@@ -204,62 +209,55 @@ async def generate_story(request: StoryRequest):
         print(f"Error: {e}")
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
 
+
 @app.post("/generate_quiz", response_model=QuizResponse)
 async def generate_quiz(request: QuizRequest):
     if not model:
         raise HTTPException(status_code=500, detail="Gemini API not configured")
-        
+
     prompt = f"""
     Create a "Boss Battle" quiz for the topic: {request.topic}.
     The boss should be related to the topic.
     Provide 3 multiple choice questions.
-    
+
     Return the response in JSON format with the following keys:
     - boss_name: Name of the boss
     - questions: List of objects {{"id": int, "question": str, "options": [str], "correct_answer": int}}
     """
-    
+
     try:
         response = model.generate_content(
             prompt,
             generation_config={"response_mime_type": "application/json"}
         )
         data = json.loads(response.text)
-        
-        # Handle potential list response from Gemini
+
         if isinstance(data, list):
             data = data[0] if data else {}
-            
-        # Boss Image is now handled in generate_story, but we keep the field for compatibility
-        # or fallback if needed. For now, we can return empty or a default if not provided.
-        # The frontend will prioritize the one from generate_story.
-        
+
         boss_name = data.get("boss_name", "Unknown Boss")
-        
-        # We don't generate the image here anymore to save time/tokens
-        # unless we want a fallback. Let's assume frontend has it.
-        
+
         return QuizResponse(
             boss_name=boss_name,
-            boss_image_url="", # Frontend uses the one from story
+            boss_image_url="",
             boss_image_prompt="",
             questions=data.get("questions", [])
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Quiz generation failed: {str(e)}")
 
+
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     if not cerebras_client:
         raise HTTPException(status_code=500, detail="Cerebras API not configured")
 
-    # Slice history to last 10 turns to avoid crash
     trimmed_history = request.history[-10:]
-    
-    # Add system prompt
+
     messages = [
-        {"role": "system", "content": f"You are {request.character_style}. Your goal is to help the user learn about the topic they are studying. Stay in character. Be helpful, encouraging, and concise. If the user asks about something unrelated, gently guide them back to learning or answer briefly in character."}
-    ] + trimmed_history + [{"role": "user", "content": request.message}]
+                   {"role": "system",
+                    "content": f"You are {request.character_style}. Your goal is to help the user learn about the topic they are studying. Stay in character. Be helpful, encouraging, and concise."}
+               ] + trimmed_history + [{"role": "user", "content": request.message}]
 
     try:
         completion = cerebras_client.chat.completions.create(
@@ -273,36 +271,14 @@ async def chat(request: ChatRequest):
         print(f"Cerebras Error: {e}")
         raise HTTPException(status_code=500, detail=f"Chat failed: {str(e)}")
 
-@app.post("/speak", response_model=StoryResponse) # Reusing StoryResponse for simplicity or create new
-async def speak(request: SpeakRequest):
-    if not deepgram_client:
-        raise HTTPException(status_code=500, detail="Deepgram API not configured")
-        
-    try:
-        filename = f"{uuid.uuid4()}.wav"
-        filepath = os.path.join(AUDIO_DIR, filename)
-        
-        response = deepgram_client.speak.v1.audio.generate(
-            text=request.text,
-            model=request.voice
-        )
-        
-        with open(filepath, "wb") as f:
-            for chunk in response:
-                f.write(chunk)
-                
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
 
 @app.post("/speak_free", response_model=StoryResponse)
 async def speak_free(request: SpeakRequest):
-    """Uses EdgeTTS (Free) instead of Deepgram"""
+    """Uses EdgeTTS (Free)"""
     try:
         filename = f"{uuid.uuid4()}.mp3"
         filepath = os.path.join(AUDIO_DIR, filename)
-        
-        # Map voices to EdgeTTS
+
         EDGE_VOICE_MAP = {
             "Sensei Aiko": "en-US-AriaNeural",
             "Blaze": "en-US-GuyNeural",
@@ -310,18 +286,25 @@ async def speak_free(request: SpeakRequest):
             "Shiro": "en-US-RogerNeural"
         }
         voice = EDGE_VOICE_MAP.get(request.voice, "en-US-AriaNeural")
-        
+
         communicate = edge_tts.Communicate(request.text, voice)
         await communicate.save(filepath)
-        
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
+
+        BASE_URL = "https://ai-sensei-1x3o.onrender.com"
+        return StoryResponse(story="", character_name="", dialogue=request.text,
+                             audio_url=f"{BASE_URL}/audio/{filename}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EdgeTTS failed: {str(e)}")
+
 
 @app.get("/audio/{filename}")
 async def get_audio(filename: str):
     filepath = os.path.join(AUDIO_DIR, filename)
     if os.path.exists(filepath):
-        return FileResponse(filepath)
+        # Force browser to accept the file with correct headers
+        return FileResponse(
+            filepath,
+            media_type="audio/mpeg",
+            headers={"Access-Control-Allow-Origin": "*"}
+        )
     raise HTTPException(status_code=404, detail="Audio not found")
-
