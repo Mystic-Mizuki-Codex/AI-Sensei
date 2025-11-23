@@ -41,7 +41,7 @@ const ChatOverlay: React.FC<ChatOverlayProps> = ({ mentorName, mentorStyle, avat
       // Convert messages to backend format
       const history = messages.map(m => ({ role: m.role, content: m.content }));
       
-      const res = await axios.post('http://localhost:8000/chat', {
+      const res = await axios.post('https://ai-sensei-1x3o.onrender.com/chat', {
         message: userMsg.content,
         history: history,
         character_style: `${mentorName} (${mentorStyle})`
