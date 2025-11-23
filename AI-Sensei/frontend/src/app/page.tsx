@@ -46,7 +46,7 @@ export default function Home() {
   const [xp, setXp] = useState(0);
   const [level, setLevel] = useState(1);
 
-  const API_URL = 'http://localhost:8000';
+  const API_URL = 'https://ai-sensei-1x3o.onrender.com';
 
   // Load XP from LocalStorage on mount
   useEffect(() => {

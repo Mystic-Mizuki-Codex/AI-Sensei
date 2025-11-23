@@ -119,7 +119,7 @@ const VisualNovelLayout: React.FC<VisualNovelLayoutProps> = ({
             </button>
           </div>
 
-          {audioUrl && <audio ref={audioRef} src={`http://localhost:8000${audioUrl}`} />}
+          {audioUrl && <audio ref={audioRef} src={audioUrl} />}
         </motion.div>
       </div>
     </div>

@@ -40,7 +40,7 @@ const ArenaLayout: React.FC<ArenaLayoutProps> = ({
     const playQuestionAudio = async () => {
       try {
         const text = questions[currentQuestion].question;
-        const res = await fetch('http://localhost:8000/speak_free', {
+        const res = await fetch('https://ai-sensei-1x3o.onrender.com/speak_free', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, voice: mentorName })
