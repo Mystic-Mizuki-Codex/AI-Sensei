@@ -130,11 +130,16 @@ async def generate_story(request: StoryRequest):
     Create a short, engaging anime story arc to explain this topic.
     Also provide a specific dialogue line where you explain the core concept.
     
+    Additionally, design a "Boss Battle" concept for this topic.
+    
     Return the response in JSON format with the following keys:
     - character_name: Must be "{request.mentor_name}"
     - story: The narrative description (max 150 words). Describe magical explosions and energy beams if relevant.
     - dialogue: The direct speech explanation (max 50 words)
     - image_prompt: A concise, technical prompt for Flux AI. Focus on key visual elements: Subject, Action, Environment, Lighting. Use comma-separated tags. Example: "Anime style, Sensei Aiko teaching, glowing holograms, futuristic classroom, cinematic lighting".
+    - boss_name: Name of the boss related to the topic.
+    - boss_image_prompt: A concise, technical prompt for Flux AI for the boss. Example: "Anime boss, Quantum Dragon, mathematical symbols, dark void background, glowing blue eyes, masterpiece".
+    - boss_background_prompt: A concise prompt for the battle arena background. Example: "Anime battle arena, digital void, floating platforms, neon grid, dark atmosphere".
     """
     
     try:
@@ -153,6 +158,9 @@ async def generate_story(request: StoryRequest):
         dialogue = data.get("dialogue", "")
         story_text = data.get("story", "")
         image_prompt_text = data.get("image_prompt", f"Anime style, {character_name}, action scene, vibrant colors")
+        boss_name = data.get("boss_name", "Unknown Boss")
+        boss_image_prompt = data.get("boss_image_prompt", "")
+        boss_background_prompt = data.get("boss_background_prompt", "")
 
         # 2. Visuals (Pollinations Flux)
         # Sanitize prompt for safety
@@ -177,10 +185,8 @@ async def generate_story(request: StoryRequest):
             with open(filepath, "wb") as f:
                 for chunk in response:
                     f.write(chunk)
-
-            # Use your actual Render Backend URL here
-            BASE_URL = "https://ai-sensei-1x3o.onrender.com"
-            audio_url = f"{BASE_URL}/audio/{filename}"
+            
+            audio_url = f"/audio/{filename}"
         
         return StoryResponse(
             story=story_text,
@@ -188,7 +194,10 @@ async def generate_story(request: StoryRequest):
             dialogue=dialogue,
             audio_url=audio_url,
             image_url=image_url,
-            image_prompt=image_prompt_text
+            image_prompt=image_prompt_text,
+            boss_name=boss_name,
+            boss_image_prompt=boss_image_prompt,
+            boss_background_prompt=boss_background_prompt
         )
 
     except Exception as e:
@@ -207,7 +216,6 @@ async def generate_quiz(request: QuizRequest):
     
     Return the response in JSON format with the following keys:
     - boss_name: Name of the boss
-    - boss_image_prompt: A concise, technical prompt for Flux AI. Focus on the boss design and atmosphere. Use comma-separated tags. Example: "Anime boss, Quantum Dragon, mathematical symbols, dark void background, glowing blue eyes, masterpiece".
     - questions: List of objects {{"id": int, "question": str, "options": [str], "correct_answer": int}}
     """
     
@@ -222,16 +230,21 @@ async def generate_quiz(request: QuizRequest):
         if isinstance(data, list):
             data = data[0] if data else {}
             
-        # Generate Boss Image (Pollinations)
-        boss_name = data.get("boss_name", "Unknown Boss")
-        boss_prompt = data.get("boss_image_prompt", f"Anime boss monster, {boss_name}, epic, scary, high quality")
+        # Boss Image is now handled in generate_story, but we keep the field for compatibility
+        # or fallback if needed. For now, we can return empty or a default if not provided.
+        # The frontend will prioritize the one from generate_story.
         
-        # Sanitize for URL
-        safe_prompt = boss_prompt.replace(" ", "%20")
-        data["boss_image_url"] = f"https://image.pollinations.ai/prompt/{safe_prompt}?model=flux"
-        data["boss_image_prompt"] = boss_prompt
-
-        return QuizResponse(**data)
+        boss_name = data.get("boss_name", "Unknown Boss")
+        
+        # We don't generate the image here anymore to save time/tokens
+        # unless we want a fallback. Let's assume frontend has it.
+        
+        return QuizResponse(
+            boss_name=boss_name,
+            boss_image_url="", # Frontend uses the one from story
+            boss_image_prompt="",
+            questions=data.get("questions", [])
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Quiz generation failed: {str(e)}")
 
@@ -277,8 +290,8 @@ async def speak(request: SpeakRequest):
         with open(filepath, "wb") as f:
             for chunk in response:
                 f.write(chunk)
-
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"https://ai-sensei-1x3o.onrender.com/audio/{filename}")
+                
+        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"TTS failed: {str(e)}")
 
@@ -301,7 +314,7 @@ async def speak_free(request: SpeakRequest):
         communicate = edge_tts.Communicate(request.text, voice)
         await communicate.save(filepath)
         
-        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"https://ai-sensei-1x3o.onrender.com/audio/{filename}")
+        return StoryResponse(story="", character_name="", dialogue=request.text, audio_url=f"/audio/{filename}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"EdgeTTS failed: {str(e)}")
 

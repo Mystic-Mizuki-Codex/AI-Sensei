@@ -47,7 +47,7 @@ const VisualNovelLayout: React.FC<VisualNovelLayoutProps> = ({
             transition={{ duration: 1.5 }}
             src={imageUrl}
             alt="Background"
-            className="w-full h-full object-cover opacity-60 blur-sm"
+            className="w-full h-full object-cover opacity-60 blur-[2px]"
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-b from-gray-900 to-black" />
@@ -55,24 +55,24 @@ const VisualNovelLayout: React.FC<VisualNovelLayoutProps> = ({
         <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
       </div>
 
-      {/* Character Sprite (Left/Center) */}
-      <div className="absolute bottom-0 left-10 z-10 md:left-32">
+      {/* Character Sprite (Left Side) */}
+      <div className="absolute bottom-0 left-[-5%] z-10 md:left-0 pointer-events-none">
         <motion.img
-            initial={{ y: 50, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+            initial={{ x: -50, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
             transition={{ delay: 0.5 }}
             src={avatarUrl}
             alt={characterName}
-            className="h-[60vh] md:h-[80vh] object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]"
+            className="h-[75vh] md:h-[95vh] object-contain drop-shadow-[0_0_25px_rgba(0,0,0,0.5)]"
         />
       </div>
 
-      {/* Dialogue Box (Bottom) */}
-      <div className="absolute bottom-0 left-0 w-full z-20 p-4 md:p-8">
+      {/* Dialogue Box (Biased towards Right) */}
+      <div className="absolute bottom-8 left-0 w-full z-20 px-4 md:px-12 flex justify-end md:pr-24">
         <motion.div
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="max-w-5xl mx-auto bg-black/80 backdrop-blur-md border-2 border-white/20 rounded-xl p-6 shadow-2xl relative overflow-hidden"
+          className="w-full max-w-5xl bg-black/80 backdrop-blur-xl border border-white/10 rounded-2xl p-8 shadow-2xl relative overflow-visible"
         >
             {/* Decorative corner accents */}
             <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-purple-500" />
@@ -81,19 +81,21 @@ const VisualNovelLayout: React.FC<VisualNovelLayoutProps> = ({
             <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-purple-500" />
 
           {/* Name Tag */}
-          <div className="absolute -top-5 left-8 bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-2 rounded-t-lg border-t border-x border-white/20 shadow-lg">
+          <div className="absolute -top-5 left-8 bg-gradient-to-r from-purple-600 to-blue-600 px-6 py-2 rounded-t-lg border-t border-x border-white/20 shadow-lg z-30">
             <span className="font-bold text-lg tracking-wider uppercase">{characterName}</span>
           </div>
 
-          <div className="flex flex-col gap-4 mt-2 max-h-[30vh] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-purple-500 scrollbar-track-black/20">
+          <div className="flex flex-col gap-4 mt-4 max-h-[40vh] overflow-y-auto px-2 pr-4 scrollbar-thin scrollbar-thumb-purple-500 scrollbar-track-white/10">
             {/* Story Text (Narrative) */}
-            <p className="text-gray-400 italic text-sm border-l-2 border-gray-600 pl-3 mb-2">
-              {story}
-            </p>
+            <div className="bg-black/40 p-4 rounded-lg border-l-4 border-purple-500">
+                <p className="text-gray-300 italic text-sm md:text-base leading-relaxed">
+                {story}
+                </p>
+            </div>
 
             {/* Dialogue Text */}
-            <div className="flex items-start gap-4">
-                <p className="text-xl md:text-2xl font-medium leading-relaxed text-white flex-1 pb-4">
+            <div className="flex items-start gap-4 mt-2">
+                <p className="text-lg md:text-2xl font-medium leading-relaxed text-white flex-1 drop-shadow-md py-1">
                 "{dialogue}"
                 </p>
                 
