@@ -6,3 +6,5 @@ pydantic
 edge-tts
 aiofiles
 cerebras-cloud-sdk
+deepgram-sdk
+python-multipart
